@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{ title }}</title>
+  <style>
+    @page {
+      size: A4 {{ orientation }};
+      margin: 18mm 14mm 18mm 14mm;
+      @top-left {
+        content: "RetailIQ  •  {{ title | replace('"', '') }}";
+        font-family: Inter, "Segoe UI", Arial, sans-serif;
+        font-size: 7.5pt;
+        color: #64748B;
+        border-bottom: 0.5pt solid #E2E8F0;
+        padding-bottom: 3pt;
+      }
+      @top-right {
+        content: "{{ dataset.name | replace('"', '') }}";
+        font-family: Inter, "Segoe UI", Arial, sans-serif;
+        font-size: 7.5pt;
+        color: #64748B;
+        border-bottom: 0.5pt solid #E2E8F0;
+        padding-bottom: 3pt;
+      }
+      @bottom-left {
+        content: "Generated {{ generated_at }}  •  Currency: INR (₹){% if dataset.is_synthetic %}  •  Synthetic Demo Data{% endif %}";
+        font-family: Inter, "Segoe UI", Arial, sans-serif;
+        font-size: 7pt;
+        color: #94A3B8;
+        border-top: 0.5pt solid #E2E8F0;
+        padding-top: 3pt;
+      }
+      @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-family: Inter, "Segoe UI", Arial, sans-serif;
+        font-size: 7.5pt;
+        font-weight: 600;
+        color: #334155;
+        border-top: 0.5pt solid #E2E8F0;
+        padding-top: 3pt;
+      }
+    }
+    @page :first {
+      margin: 0;
+      @top-left { content: none; }
+      @top-right { content: none; }
+      @bottom-left { content: none; }
+      @bottom-right { content: none; }
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      font-size: 9pt;
+      line-height: 1.48;
+      color: #0F172A;
+      background: #FFFFFF;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* Cover Page */
+    .cover {
+      height: {% if orientation == 'landscape' %}210mm{% else %}297mm{% endif %};
+      width: 100%;
+      padding: 26mm 22mm 20mm 22mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #FFFFFF;
+      position: relative;
+      page-break-after: always;
+      overflow: hidden;
+    }
+    .cover-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 10mm;
+      background: {{ theme.primary }};
+    }
+    .cover-accent-strip {
+      position: absolute;
+      top: 10mm;
+      left: 0;
+      width: 68mm;
+      height: 2mm;
+      background: {{ theme.secondary }};
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 6mm;
+    }
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10pt;
+    }
+    .brand-logo-svg {
+      width: 34pt;
+      height: 34pt;
+      border-radius: 7pt;
+      background: {{ theme.primary }};
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .brand-name {
+      font-size: 16pt;
+      font-weight: 700;
+      color: {{ theme.primary }};
+      letter-spacing: -0.02em;
+    }
+    .brand-tag {
+      font-size: 8pt;
+      color: #64748B;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .custom-logo {
+      max-height: 38pt;
+      max-width: 120pt;
+      object-fit: contain;
+    }
+    .cover-hero {
+      margin-top: {% if orientation == 'landscape' %}12mm{% else %}34mm{% endif %};
+    }
+    .doc-pill {
+      display: inline-block;
+      padding: 4pt 10pt;
+      border-radius: 4pt;
+      background: {{ theme.bg_tint }};
+      border: 0.8pt solid {{ theme.border }};
+      color: {{ theme.accent }};
+      font-size: 8pt;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 14pt;
+    }
+    .cover-title {
+      font-size: {% if orientation == 'landscape' %}26pt{% else %}30pt{% endif %};
+      line-height: 1.15;
+      font-weight: 700;
+      color: {{ theme.primary }};
+      letter-spacing: -0.03em;
+      margin: 0 0 12pt 0;
+      max-width: 92%;
+    }
+    .cover-subtitle {
+      font-size: 11.5pt;
+      color: #475569;
+      margin: 0;
+      max-width: 82%;
+    }
+    .synth-banner {
+      margin-top: 16pt;
+      padding: 8pt 12pt;
+      border-left: 3pt solid #D97706;
+      background: #FFFBEB;
+      color: #92400E;
+      font-size: 8pt;
+      max-width: 90%;
+    }
+    .cover-meta {
+      border-top: 1pt solid #E2E8F0;
+      padding-top: 14pt;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14pt;
+    }
+    .meta-label {
+      font-size: 7pt;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #94A3B8;
+      margin-bottom: 3pt;
+    }
+    .meta-val {
+      font-size: 9pt;
+      font-weight: 600;
+      color: {{ theme.primary }};
+    }
+
+    /* Sections */
+    .report-section {
+      margin-bottom: 16pt;
+    }
+    .page-break {
+      page-break-before: always;
+    }
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      gap: 8pt;
+      border-bottom: 1.5pt solid {{ theme.primary }};
+      padding-bottom: 4pt;
+      margin: 0 0 10pt 0;
+      break-after: avoid;
+    }
+    .section-num {
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: {{ theme.accent }};
+      letter-spacing: 0.06em;
+    }
+    .section-title {
+      font-size: 13.5pt;
+      font-weight: 700;
+      color: {{ theme.primary }};
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    .section-lead {
+      font-size: 8.5pt;
+      color: #475569;
+      margin: 0 0 10pt 0;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8pt;
+      margin-bottom: 12pt;
+      break-inside: avoid;
+    }
+    .kpi-card {
+      border: 0.7pt solid #E2E8F0;
+      border-top: 2pt solid {{ theme.accent }};
+      border-radius: 5pt;
+      padding: 8pt 10pt;
+      background: #F8FAFC;
+    }
+    .kpi-card.emerald {
+      border-top-color: {{ theme.secondary }};
+    }
+    .kpi-label {
+      font-size: 7pt;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748B;
+      margin-bottom: 3pt;
+    }
+    .kpi-val {
+      font-size: 13pt;
+      font-weight: 700;
+      color: {{ theme.primary }};
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub {
+      font-size: 7pt;
+      color: #64748B;
+      margin-top: 2pt;
+    }
+
+    /* Charts */
+    .chart-box {
+      border: 0.7pt solid #E2E8F0;
+      border-radius: 5pt;
+      padding: 6pt 8pt;
+      margin-bottom: 10pt;
+      background: #FFFFFF;
+      break-inside: avoid;
+    }
+    .chart-box svg {
+      width: 100% !important;
+      height: auto !important;
+      display: block;
+    }
+    .chart-box img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10pt;
+      break-inside: avoid;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6pt 0 10pt 0;
+      font-size: 7.7pt;
+    }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
+    th {
+      background: {{ theme.primary }};
+      color: #FFFFFF;
+      text-align: left;
+      font-weight: 600;
+      padding: 5pt 6pt;
+      font-size: 7.2pt;
+      letter-spacing: 0.02em;
+    }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td {
+      padding: 4.5pt 6pt;
+      border-bottom: 0.5pt solid #E2E8F0;
+      color: #1E293B;
+    }
+    tbody tr:nth-child(even) td { background: #F8FAFC; }
+
+    .badge {
+      display: inline-block;
+      padding: 1.5pt 5pt;
+      border-radius: 3pt;
+      font-size: 6.8pt;
+      font-weight: 600;
+    }
+    .badge-pos { background: #ECFDF5; color: #047857; }
+    .badge-warn { background: #FEF2F2; color: #B91C1C; }
+    .badge-opp { background: #EFF6FF; color: #1D4ED8; }
+    .badge-info { background: #F1F5F9; color: #334155; }
+
+    .seg-dot {
+      display: inline-block;
+      width: 6.5pt;
+      height: 6.5pt;
+      border-radius: 50%;
+      margin-right: 4pt;
+      vertical-align: middle;
+    }
+
+    /* Insights Cards */
+    .insight-card {
+      border: 0.7pt solid #E2E8F0;
+      border-left: 3pt solid {{ theme.accent }};
+      border-radius: 4pt;
+      padding: 7pt 10pt;
+      margin-bottom: 7pt;
+      background: #FFFFFF;
+      break-inside: avoid;
+    }
+    .insight-card.warning { border-left-color: #DC2626; }
+    .insight-card.positive { border-left-color: {{ theme.secondary }}; }
+    .insight-card.opportunity { border-left-color: #2563EB; }
+    .insight-title {
+      font-size: 9pt;
+      font-weight: 600;
+      color: {{ theme.primary }};
+      margin: 2pt 0;
+    }
+    .insight-meta {
+      display: flex;
+      gap: 10pt;
+      flex-wrap: wrap;
+      margin: 4pt 0;
+      font-size: 7.4pt;
+      color: #334155;
+    }
+    .insight-note {
+      font-size: 6.9pt;
+      color: #64748B;
+      font-style: italic;
+      margin-top: 3pt;
+    }
+
+    /* Math Box */
+    .math-box {
+      border: 0.7pt solid {{ theme.border }};
+      background: {{ theme.bg_tint }};
+      border-radius: 5pt;
+      padding: 8pt 12pt;
+      font-size: 8.2pt;
+      margin: 6pt 0 10pt 0;
+      break-inside: avoid;
+    }
+    .formula {
+      font-family: "Cambria Math", "Times New Roman", serif;
+      font-size: 9.2pt;
+      color: {{ theme.primary }};
+      margin: 3pt 0;
+    }
+    .filter-strip {
+      background: #F8FAFC;
+      border: 0.6pt solid #E2E8F0;
+      border-radius: 4pt;
+      padding: 6pt 9pt;
+      font-size: 7.5pt;
+      color: #475569;
+      margin-bottom: 10pt;
+    }
+  </style>
+</head>
+<body>
+  {% set sec_idx = namespace(n=1) %}
+
+  {% if 'cover' in sections %}
+  <section class="cover">
+    <div class="cover-bar"></div>
+    <div class="cover-accent-strip"></div>
+
+    <div class="brand-row">
+      <div class="brand-lockup">
+        <div class="brand-logo-svg">
+          <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
+            <path d="M5 23L11.5 14L17 18.5L26.5 7.5" stroke="#60A5FA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="11.5" cy="14" r="2.6" fill="#34D399"/>
+            <circle cx="17" cy="18.5" r="2.6" fill="#60A5FA"/>
+            <circle cx="26.5" cy="7.5" r="2.6" fill="#34D399"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">RetailIQ</div>
+          <div class="brand-tag">Customer Intelligence &amp; Sales Analytics</div>
+        </div>
+      </div>
+      {% if logo_data_uri %}
+        <img src="{{ logo_data_uri }}" class="custom-logo" alt="Organization Logo" />
+      {% endif %}
+    </div>
+
+    <div class="cover-hero">
+      <div class="doc-pill">{{ template_name }}</div>
+      <h1 class="cover-title">{{ title }}</h1>
+      <p class="cover-subtitle">{{ subtitle or 'Data-driven multi-brand T-shirt sales performance, RFM analysis, and K-Means customer segmentation findings.' }}</p>
+      {% if dataset.is_synthetic %}
+      <div class="synth-banner">
+        <strong>Demonstration Data Notice:</strong> All figures in this report are computed from a synthetic demonstration dataset
+        ({{ dataset.name }}) created for analytics and machine learning evaluation. They do not represent actual commercial sales
+        data from any named brand.
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="cover-meta">
+      <div>
+        <div class="meta-label">Dataset</div>
+        <div class="meta-val">{{ dataset.name }}</div>
+      </div>
+      <div>
+        <div class="meta-label">Reporting Period</div>
+        <div class="meta-val">{{ period_label }}</div>
+      </div>
+      <div>
+        <div class="meta-label">Prepared By</div>
+        <div class="meta-val">{{ prepared_by }}</div>
+      </div>
+      <div>
+        <div class="meta-label">Generated On</div>
+        <div class="meta-val">{{ generated_at }}</div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% for sec in ordered_body_sections %}
+
+    {% if sec == 'executive_summary' %}
+    <section class="report-section">
+      <div class="section-head">
+        <span class="section-num">{{ '%02d' % sec_idx.n }}</span>
+        <h2 class="section-title">Executive Summary</h2>
+      </div>
+      {% set sec_idx.n = sec_idx.n + 1 %}
+
+      <div class="filter-strip">
+        <strong>Snapshot Scope:</strong> Dataset v{{ dataset.data_version }} ({{ overview.dataset.row_count | intcomma }} records)
+        &nbsp;|&nbsp; <strong>Period:</strong> {{ period_label }}
+        {% if filters.brands %}&nbsp;|&nbsp; <strong>Brands:</strong> {{ filters.brands | join(', ') }}{% endif %}
+        {% if filters.categories %}&nbsp;|&nbsp; <strong>Categories:</strong> {{ filters.categories | join(', ') }}{% endif %}
+        {% if filters.segments %}&nbsp;|&nbsp; <strong>Segments:</strong> {{ filters.segments | join(', ') }}{% endif %}
+        {% if ml_model %}&nbsp;|&nbsp; <strong>ML Model:</strong> K-Means v{{ ml_model.version }} (K={{ ml_model.selected_k }}){% endif %}
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Net Revenue</div>
+          <div class="kpi-val">{{ kpis.total_revenue | inr_compact }}</div>
+          <div class="kpi-sub">{{ kpis.total_revenue | inr }}</div>
+        </div>
+        <div class="kpi-card emerald">
+          <div class="kpi-label">Total Profit</div>
+          <div class="kpi-val">{{ kpis.total_profit | inr_compact }}</div>
+          <div class="kpi-sub">{{ kpis.profit_margin_pct }}% net margin</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Active Customers</div>
+          <div class="kpi-val">{{ kpis.total_customers | intcomma }}</div>
+          <div class="kpi-sub">{{ kpis.repeat_purchase_rate_pct }}% repeat rate</div>
+        </div>
+        <div class="kpi-card emerald">
+          <div class="kpi-label">Total Orders</div>
+          <div class="kpi-val">{{ kpis.total_orders | intcomma }}</div>
+          <div class="kpi-sub">AOV: {{ kpis.average_order_value | inr }}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Units Sold (Net)</div>
+          <div class="kpi-val">{{ kpis.total_products_sold | intcomma }}</div>
+          <div class="kpi-sub">Return rate: {{ kpis.return_rate_pct }}%</div>
+        </div>
+        <div class="kpi-card emerald">
+          <div class="kpi-label">Top Brand</div>
+          <div class="kpi-val">{{ kpis.best_performing_brand }}</div>
+          <div class="kpi-sub">{{ kpis.best_brand_revenue | inr_compact }} revenue</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Revenue Growth</div>
+          <div class="kpi-val">{{ '%+.1f' % kpis.revenue_growth_pct }}%</div>
+          <div class="kpi-sub">{{ kpis.revenue_growth_label }}</div>
+        </div>
+        <div class="kpi-card emerald">
+          <div class="kpi-label">Profit Margin</div>
+          <div class="kpi-val">{{ '%.1f' % kpis.profit_margin_pct }}%</div>
+          <div class="kpi-sub">Post-discount &amp; returns</div>
+        </div>
+      </div>
+
+      {% if charts.revenue_trend %}
+      <div class="chart-box">{{ charts.revenue_trend | safe }}</div>
+      {% endif %}
+
+      <p class="section-lead">
+        <strong>Key Statistical Findings:</strong> Across the reporting window, <strong>{{ kpis.best_performing_brand }}</strong> leads revenue generation with
+        {{ kpis.best_brand_revenue | inr_compact }}, contributing alongside {{ brands.brands | length }} active brands. Overall repeat purchase rate is
+        <strong>{{ kpis.repeat_purchase_rate_pct }}%</strong> while returns represent <strong>{{ kpis.return_rate_pct }}%</strong> of ordered units.
+        {% if ml_model %}K-Means segmentation partitioned <strong>{{ ml_model.customer_count | intcomma }}</strong> active customers into
+        <strong>K={{ ml_model.selected_k }}</strong> distinct RFM clusters (Silhouette Score: <strong>{{ '%.3f' % ml_model.silhouette_score }}</strong>).{% endif %}
+      </p>
+    </section>
+    {% endif %}
+
+    {% if sec == 'sales_analytics' %}
+    <section class="report-section page-break">
+      <div class="section-head">
+        <span class="section-num">{{ '%02d' % sec_idx.n }}</span>
+        <h2 class="section-title">Sales Analytics &amp; Geographic Performance</h2>
+      </div>
+      {% set sec_idx.n = sec_idx.n + 1 %}
+      <p class="section-lead">Comprehensive revenue, profitability, MoM growth trajectory, channel mix, and regional demand across Indian markets.</p>
+      {% if charts.revenue_trend %}<div class="chart-box">{{ charts.revenue_trend | safe }}</div>{% endif %}
+      <div class="two-col">
+        {% if charts.sales_growth %}<div class="chart-box">{{ charts.sales_growth | safe }}</div>{% endif %}
+        {% if charts.geo_sales %}<div class="chart-box">{{ charts.geo_sales | safe }}</div>{% endif %}
+      </div>
+      {% if charts.payment_platform %}<div class="chart-box">{{ charts.payment_platform | safe }}</div>{% endif %}
+
+      <table>
+        <thead>
+          <tr>
+            <th>State</th>
+            <th class="num">Customers</th>
+            <th class="num">Orders</th>
+            <th class="num">Net Revenue (₹)</th>
+            <th class="num">Profit (₹)</th>
+            <th class="num">Share %</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for g in overview.geo_sales[:10] %}
+          <tr>
+            <td><strong>{{ g.state }}</strong></td>
+            <td class="num">{{ g.customers | intcomma }}</td>
+            <td class="num">{{ g.orders | intcomma }}</td>
+            <td class="num">{{ g.revenue | inr }}</td>
+            <td class="num">{{ g.profit | inr }}</td>
+            <td class="num">{{ '%.1f' % g.share_pct }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endif %}
+
+    {% if sec == 'brand_performance' %}
+    <section class="report-section page-break">
+      <div class="section-head">
+        <span class="section-num">{{ '%02d' % sec_idx.n }}</span>
+        <h2 class="section-title">Brand Performance &amp; Comparative Matrix</h2>
+      </div>
+      {% set sec_idx.n = sec_idx.n + 1 %}
+      <p class="section-lead">Comparative evaluation of brand revenue, profitability, market share within the dataset, loyalty, pricing, and return behaviour.</p>
+      {% if charts.brand_revenue %}<div class="chart-box">{{ charts.brand_revenue | safe }}</div>{% endif %}
+      {% if charts.brand_share %}<div class="chart-box">{{ charts.brand_share | safe }}</div>{% endif %}
+
+      <table>
+        <thead>
+          <tr>
+            <th>Brand</th>
+            <th class="num">Revenue (₹)</th>
+            <th class="num">Profit (₹)</th>
+            <th class="num">Margin</th>
+            <th class="num">Share</th>
+            <th class="num">Units</th>
+            <th class="num">ASP (₹)</th>
+            <th class="num">Loyalty</th>
+            <th class="num">Return %</th>
+            <th class="num">Growth</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in brands.brands %}
+          <tr>
+            <td><strong>{{ b.brand_name }}</strong></td>
+            <td class="num">{{ b.revenue | inr }}</td>
+            <td class="num">{{ b.profit | inr }}</td>
+            <td class="num"><span class="badge {% if b.margin_pct >= 40 %}badge-pos{% elif b.margin_pct < 30 %}badge-warn{% else %}badge-info{% endif %}">{{ '%.1f' % b.margin_pct }}%</span></td>
+            <td class="num">{{ '%.1f' % b.market_share_pct }}%</td>
+            <td class="num">{{ b.units_sold | intcomma }}</td>
+            <td class="num">{{ b.asp | inr }}</td>
+            <td class="num">{{ '%.1f' % b.loyalty_rate_pct }}%</td>
+            <td class="num">{{ '%.1f' % b.return_rate_pct }}%</td>
+            <td class="num">{{ '%+.1f' % b.growth_pct }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endif %}
+
+    {% if sec == 'product_analytics' %}
+    <section class="report-section page-break">
+      <div class="section-head">
+        <span class="section-num">{{ '%02d' % sec_idx.n }}</span>
+        <h2 class="section-title">Product, Style, Size &amp; Colour Analytics</h2>
+      </div>
+      {% set sec_idx.n = sec_idx.n + 1 %}
+      {% if charts.category_perf %}<div class="chart-box">{{ charts.category_perf | safe }}</div>{% endif %}
+      <div class="two-col">
+        {% if charts.size_colour %}<div class="chart-box">{{ charts.size_colour | safe }}</div>{% endif %}
+        {% if charts.discount_return %}<div class="chart-box">{{ charts.discount_return | safe }}</div>{% endif %}
+      </div>
+      {% if charts.product_heatmap %}<div class="chart-box">{{ charts.product_heatmap | safe }}</div>{% endif %}
+
+      <table>
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Product Name</th>
+            <th>Brand</th>
+            <th>Category</th>
+            <th class="num">Units</th>
+            <th class="num">Revenue (₹)</th>
+            <th class="num">Margin</th>
+            <th class="num">Return %</th>
+            <th class="num">Rating</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in products['items'][:15] %}
+          <tr>
+            <td>{{ p.product_id }}</td>
+            <td>{{ p.product_name }}</td>
+            <td>{{ p.brand_name }}</td>
+            <td>{{ p.tshirt_category }}</td>
+            <td class="num">{{ p.units | intcomma }}</td>
+            <td class="num">{{ p.revenue | inr }}</td>
+            <td class="num">{{ '%.1f' % p.margin_pct }}%</td>
+            <td class="num">{{ '%.1f' % p.return_rate_pct }}%</td>
+            <td class="num">{{ '%.2f' % p.avg_rating if p.avg_rating else '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endif %}
+
+    {% if sec == 'customer_intelligence' %}
+    <section class="report-section page-break">
+      <div class="section-head">
+        <span class="section-num">{{ '%02d' % sec_idx.n }}</span>
+        <h2 class="section-title">Customer Intelligence &amp; Retention</h2>
+      </div>
+      {% set sec_idx.n = sec_idx.n + 1 %}
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Unique Customers</div>
+          <div class="kpi-val">{{ kpis.total_customers | intcomma }}</div>
+        </div>
+        <div class="kpi-card emerald">
+          <div class="kpi-label">Repeat Purchase Rate</div>
+          <div class="kpi-val">{{ '%.1f' % kpis.repeat_purchase_rate_pct }}%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Average Order Value</div>
+          <div class="kpi-val">{{ kpis.average_order_value | inr }}</div>
+        </div>
+        <div class="kpi-card emerald">
+          <div class="kpi-label">Avg Net Spend / Customer</div>
+          <div class="kpi-val">{{ (kpis.total_revenue / (kpis.total_customers if kpis.total_customers > 0 else 1)) | inr }}</div>
+        </div>
+      </div>
+      {% if charts.customer_acquisition %}<div class="chart-box">{{ charts.customer_acquisition | safe }}</div>{% endif %}
+
+      {% if top_customers %}
+      <table>
+        <thead>
+          <tr>
+            <th>Customer ID</th>
+            <th>City, State</th>
+            <th>Segment</th>
+            <th class="num">RFM</th>
+            <th class="num">Recency (d)</th>
+            <th class="num">Orders</th>
+            <th class="num">Total Spend (₹)</th>
+            <th>Preferred Brand</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in top_customers %}
+          <tr>
+            <td><strong>{{ c.customer_id }}</strong></td>
+            <td>{{ c.city }}, {{ c.state }}</td>
+            <td>{{ c.segment_name }}</td>
+            <td class="num">{{ c.rfm_score }}</td>
+            <td class="num">{{ '%.0f' % c.recency_days }}</td>
+            <td class="num">{{ c.frequency }}</td>
+            <td class="num">{{ c.monetary | inr }}</td>
+            <td>{{ c.preferred_brand }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if sec == 'kmeans_segmentation' %}
+    <section class="report-section page-break">
+      <div class="section-head">
+        <span class="section-num">{{ '%02d' % sec_idx.n }}</span>
+        <h2 class="section-title">K-Means Customer Segmentation &amp; RFM Profiles</h2>
+      </div>
+      {% set sec_idx.n = sec_idx.n + 1 %}
+      {% if ml_model %}
+      <p class="section-lead">
+        Customer clusters discovered by unsupervised K-Means (v{{ ml_model.version }}, K={{ ml_model.selected_k }}, random_state={{ ml_model.random_state }}, n_init={{ ml_model.n_init }})
+        on standardized Recency, Frequency, and Monetary features.
+      </p>
+      {% if charts.cluster_distribution %}<div class="chart-box">{{ charts.cluster_distribution | safe }}</div>{% endif %}
+      <div class="two-col">
+        {% if charts.rfm_scatter_2d %}<div class="chart-box">{{ charts.rfm_scatter_2d | safe }}</div>{% endif %}
+        {% if charts.rfm_scatter_3d_proj %}<div class="chart-box"><img src="{{ charts.rfm_scatter_3d_proj }}" alt="3D RFM Projection" /></div>{% endif %}
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Segment</th>
+            <th class="num">Customers</th>
+            <th class="num">Share %</th>
+            <th class="num">Avg Recency</th>
+            <th class="num">Avg Freq</th>
+            <th class="num">Avg Monetary (₹)</th>
+            <th class="num">Revenue Share</th>
+            <th>Top Brand</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in ml_model.cluster_profiles %}
+          <tr>
+            <td><span class="seg-dot" style="background: {{ p.color }};"></span><strong>{{ p.segment_name }}</strong></td>
+            <td class="num">{{ p.customer_count | intcomma }}</td>
+            <td class="num">{{ '%.1f' % p.customer_share_pct }}%</td>
+            <td class="num">{{ '%.0f' % p.avg_recency_days }} d</td>
+            <td class="num">{{ '%.2f' % p.avg_frequency }}</td>
+            <td class="num">{{ p.avg_monetary | inr }}</td>
+            <td class="num">{{ '%.1f' % p.revenue_share_pct }}%</td>
+            <td>{{ p.top_brand }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="section-lead">No trained K-Means model is available for this dataset yet.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if sec == 'ml_evaluation' %}
+    <section class="report-section page-break">
+      <div class="section-head">
+        <span class="section-num">{{ '%02d' % sec_idx.n }}</span>
+        <h2 class="section-title">Machine Learning Evaluation &amp; Mathematical Formulation</h2>
+      </div>
+      {% set sec_idx.n = sec_idx.n + 1 %}
+      {% if ml_model %}
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Selected Clusters (K)</div>
+          <div class="kpi-val">{{ ml_model.selected_k }}</div>
+          <div class="kpi-sub">Recommended: K={{ ml_model.recommended_k }}</div>
+        </div>
+        <div class="kpi-card emerald">
+          <div class="kpi-label">Silhouette Score</div>
+          <div class="kpi-val">{{ '%.4f' % ml_model.silhouette_score }}</div>
+          <div class="kpi-sub">Range [-1, 1] (higher better)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Model Inertia (WCSS)</div>
+          <div class="kpi-val">{{ '%.1f' % ml_model.inertia }}</div>
+          <div class="kpi-sub">{{ ml_model.iterations_run }} iterations to converge</div>
+        </div>
+        <div class="kpi-card emerald">
+          <div class="kpi-label">Training Duration</div>
+          <div class="kpi-val">{{ '%.0f' % ml_model.training_time_ms }} ms</div>
+          <div class="kpi-sub">n_init={{ ml_model.n_init }}, seed={{ ml_model.random_state }}</div>
+        </div>
+      </div>
+      <div class="two-col">
+        {% if charts.elbow_curve %}<div class="chart-box">{{ charts.elbow_curve | safe }}</div>{% endif %}
+        {% if charts.silhouette_curve %}<div class="chart-box">{{ charts.silhouette_curve | safe }}</div>{% endif %}
+      </div>
+
+      <div class="math-box">
+        <strong>K-Means Objective &amp; Update Equations</strong>
+        <p class="formula">1. StandardScaler Normalization: &nbsp; z<sub>i,j</sub> = (x<sub>i,j</sub> − μ<sub>j</sub>) / σ<sub>j</sub> &nbsp; for j ∈ {Recency, Frequency, Monetary}</p>
+        <p class="formula">2. Euclidean Assignment: &nbsp; c<sub>i</sub> = arg min<sub>k ∈ {1,…,K}</sub> || z<sub>i</sub> − μ<sub>k</sub> ||₂² = arg min<sub>k</sub> Σ<sub>j</sub> (z<sub>i,j</sub> − μ<sub>k,j</sub>)²</p>
+        <p class="formula">3. Centroid Recalculation: &nbsp; μ<sub>k</sub> = (1 / |C<sub>k</sub>|) Σ<sub>z<sub>i</sub> ∈ C<sub>k</sub></sub> z<sub>i</sub></p>
+        <p class="formula">4. Within-Cluster Sum of Squares (Inertia): &nbsp; J = Σ<sub>k=1..K</sub> Σ<sub>z<sub>i</sub> ∈ C<sub>k</sub></sub> || z<sub>i</sub> − μ<sub>k</sub> ||₂²</p>
+        <p class="formula">5. Convergence: &nbsp; Repeat steps 2–3 until cluster assignments stabilize or ||μ<sub>k</sub><sup>(t)</sup> − μ<sub>k</sub><sup>(t−1)</sup>|| &lt; ε.</p>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Cluster</th>
+            <th>Assigned Segment</th>
+            <th class="num">Centroid Recency (d)</th>
+            <th class="num">Centroid Frequency</th>
+            <th class="num">Centroid Monetary (₹)</th>
+            <th class="num">Scaled (R, F, M)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in ml_model.centroids %}
+          <tr>
+            <td>C{{ c.cluster_id }}</td>
+            <td><strong>{{ c.segment_name }}</strong></td>
+            <td class="num">{{ '%.1f' % c.recency_days }}</td>
+            <td class="num">{{ '%.2f' % c.frequency }}</td>
+            <td class="num">{{ c.monetary | inr }}</td>
+            <td class="num">({{ '%.2f' % c.recency_scaled }}, {{ '%.2f' % c.frequency_scaled }}, {{ '%.2f' % c.monetary_scaled }})</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="section-lead">Train a K-Means model to populate evaluation curves and centroids.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if sec == 'business_insights' %}
+    <section class="report-section page-break">
+      <div class="section-head">
+        <span class="section-num">{{ '%02d' % sec_idx.n }}</span>
+        <h2 class="section-title">Automated Business Insights &amp; Marketing Strategies</h2>
+      </div>
+      {% set sec_idx.n = sec_idx.n + 1 %}
+      <p class="section-lead">Rule-based statistical insights computed directly from the snapshot dataset, citing numerical evidence and framing correlations carefully.</p>
+      {% for ins in insights_list %}
+      <div class="insight-card {{ ins.severity }}">
+        <span class="badge {% if ins.severity == 'positive' %}badge-pos{% elif ins.severity == 'warning' %}badge-warn{% elif ins.severity == 'opportunity' %}badge-opp{% else %}badge-info{% endif %}">{{ ins.category }}</span>
+        <div class="insight-title">{{ ins.title }}</div>
+        <div style="font-size: 8pt; color: #334155;">{{ ins.description }}</div>
+        <div class="insight-meta">
+          {% for ev in ins.evidence %}
+          <span><strong>{{ ev.label }}:</strong> {{ ev.value }}</span>
+          {% endfor %}
+        </div>
+        <div style="font-size: 7.8pt; color: #0F172A;"><strong>Recommended Action:</strong> {{ ins.recommendation }}</div>
+        <div class="insight-note">{{ ins.epistemic_note }}</div>
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if sec == 'conclusion' %}
+    <section class="report-section">
+      <div class="section-head">
+        <span class="section-num">{{ '%02d' % sec_idx.n }}</span>
+        <h2 class="section-title">Conclusion, Recommendations &amp; Limitations</h2>
+      </div>
+      {% set sec_idx.n = sec_idx.n + 1 %}
+      <p class="section-lead">
+        This RetailIQ report synthesizes <strong>{{ overview.dataset.row_count | intcomma }}</strong> sales line items spanning
+        <strong>{{ kpis.total_customers | intcomma }}</strong> customers and <strong>{{ brands.brands | length }}</strong> brands
+        ({{ kpis.total_revenue | inr_compact }} net revenue, {{ kpis.total_profit | inr_compact }} profit, {{ '%.1f' % kpis.profit_margin_pct }}% margin).
+      </p>
+      <div class="two-col">
+        <div class="math-box">
+          <strong>Strategic Priorities</strong>
+          <ul style="margin: 5pt 0 0 14pt; padding: 0; font-size: 8pt; color: #334155;">
+            <li>Retain high-margin Premium &amp; Loyal customer segments via curated drops rather than blanket discounts.</li>
+            <li>Deploy targeted win-back offers toward At-Risk customers aligned with their historical brand affinity.</li>
+            <li>Audit high-return SKUs and thin-margin high-volume styles to protect contribution profit.</li>
+            <li>Concentrate inventory depth on core sizes and neutrals capturing the largest share of unit demand.</li>
+          </ul>
+        </div>
+        <div class="math-box">
+          <strong>Methodological &amp; Dataset Limitations</strong>
+          <ul style="margin: 5pt 0 0 14pt; padding: 0; font-size: 8pt; color: #334155;">
+            {% if dataset.is_synthetic %}<li><strong>Synthetic Data:</strong> Records are generated for demonstration and do not reflect real brand sales.</li>{% endif %}
+            <li><strong>K-Means Geometry:</strong> Assumes roughly spherical, equal-variance clusters in scaled RFM space and is sensitive to extreme skew (mitigated via outlier capping).</li>
+            <li><strong>Association vs. Causation:</strong> Insights report observed correlations; promotional elasticity requires controlled experimentation.</li>
+            <li><strong>Snapshot Scope:</strong> Excludes external factors such as marketing ad spend, competitor pricing, and stockout logs.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+  {% endfor %}
+</body>
+</html>
