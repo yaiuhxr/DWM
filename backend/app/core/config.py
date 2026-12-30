@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     db_pool_recycle_seconds: int = 1800
 
     data_dir: str = "./data"
+    frontend_dist_dir: str = "./static"
     max_upload_mb: int = 50
     max_logo_mb: int = 5
     report_retention_days: int = 30
@@ -59,7 +60,13 @@ class Settings(BaseSettings):
     @field_validator("database_url", mode="before")
     @classmethod
     def _clean_db_url(cls, v: str) -> str:
-        return (v or "sqlite:///./data/retailiq.db").strip()
+        url = (v or "sqlite:///./data/retailiq.db").strip()
+        # Normalize cloud-provider PostgreSQL schemes for SQLAlchemy 2.0 + psycopg2
+        if url.startswith("postgres://"):
+            url = "postgresql+psycopg2://" + url[len("postgres://") :]
+        elif url.startswith("postgresql://"):
+            url = "postgresql+psycopg2://" + url[len("postgresql://") :]
+        return url
 
     @property
     def cors_origins(self) -> List[str]:

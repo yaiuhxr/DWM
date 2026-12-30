@@ -183,6 +183,8 @@ Server-side exports are generated directly from backend analytics results (never
 
 ## Quick Start
 
+> For cloud PaaS deployment (**Render 1-Click Blueprint**, **Railway**, **Docker Compose VPS**, and **Cloudflare Quick Tunnel**), see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
 ### Option A — Docker Compose (Recommended · PostgreSQL 16)
 
 1. Copy `.env.example` to `.env` and set **strong random values** for `SECRET_KEY` and `POSTGRES_PASSWORD`:

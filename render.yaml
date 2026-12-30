@@ -1,0 +1,42 @@
+# Render Blueprint — 1-Click Cloud Deployment (PostgreSQL 16 + Single-Container RetailIQ)
+# Push this repo to GitHub, then on Render click: New -> Blueprint -> select yaiuhxr/DWM.
+
+databases:
+  - name: retailiq-db
+    databaseName: retailiq
+    user: retailiq
+    plan: free
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: retailiq
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: retailiq-db
+          property: connectionString
+      - key: ALLOWED_ORIGINS
+        value: https://retailiq.onrender.com
+      - key: DATA_DIR
+        value: /app/data
+      - key: FRONTEND_DIST_DIR
+        value: /app/static
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: MAX_UPLOAD_MB
+        value: "50"
+      - key: REPORT_RETENTION_DAYS
+        value: "30"
+      - key: REPORT_TIMEOUT_SECONDS
+        value: "180"

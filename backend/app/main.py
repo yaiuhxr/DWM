@@ -4,19 +4,21 @@ from __future__ import annotations
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import get_logger, request_id_ctx, setup_logging
 from app.core.rate_limit import RateLimitMiddleware
+from app.db import models  # noqa: F401
 from app.db.base import Base
 from app.db.session import get_engine, session_scope
-from app.db import models  # noqa: F401
 from app.services.bootstrap import bootstrap_application
 from app.services.job_service import recover_stale_jobs, shutdown_executor
 
@@ -32,7 +34,11 @@ async def lifespan(_app: FastAPI):
     settings.resolve_secret_key()
     # Ensure schema exists for zero-config local SQLite/dev runs (PostgreSQL uses Alembic upgrade head in Docker)
     if settings.environment.lower() != "testing":
-        Base.metadata.create_all(bind=get_engine())
+        if settings.is_sqlite:
+            Base.metadata.create_all(bind=get_engine())
+        else:
+            # Safe fallback if tables weren't pre-migrated yet; Docker CMD runs alembic upgrade head first
+            Base.metadata.create_all(bind=get_engine())
         recovered = recover_stale_jobs()
         if recovered:
             logger.info("Recovered %d interrupted background job(s).", recovered)
@@ -68,7 +74,7 @@ def create_app() -> FastAPI:
         expose_headers=["Content-Disposition", "X-Request-ID"],
     )
 
-    # Sliding-window rate limiting
+    # Proxy-aware sliding-window rate limiting
     app.add_middleware(RateLimitMiddleware)
 
     # Security headers & request correlation ID middleware
@@ -85,24 +91,56 @@ def create_app() -> FastAPI:
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["X-Frame-Options"] = "SAMEORIGIN"
             response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+            if settings.environment.lower() == "production":
+                response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
             if not request.url.path.endswith("/preview"):
-                response.headers["Content-Security-Policy"] = "default-src 'self' 'unsafe-inline' data: blob: https://fonts.googleapis.com https://fonts.gstatic.com;"
+                response.headers["Content-Security-Policy"] = (
+                    "default-src 'self'; "
+                    "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+                    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                    "font-src 'self' data: https://fonts.gstatic.com; "
+                    "img-src 'self' data: blob:; "
+                    "connect-src 'self' https: http:; "
+                    "frame-src 'self' blob: data:;"
+                )
             return response
         finally:
             request_id_ctx.reset(token)
 
     app.include_router(api_router, prefix=settings.api_prefix)
 
-    @app.get("/", include_in_schema=False)
-    def root():
-        return JSONResponse(
-            {
-                "name": settings.app_name,
-                "version": settings.app_version,
-                "docs": "/docs",
-                "health": f"{settings.api_prefix}/health",
-            }
-        )
+    # Optional single-container production SPA serving (when frontend dist is mounted/copied to frontend_dist_dir)
+    dist_dir = Path(settings.frontend_dist_dir).resolve()
+    index_file = dist_dir / "index.html"
+    if index_file.is_file():
+        assets_dir = dist_dir / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="static-assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def serve_spa(full_path: str):
+            # Never shadow API or OpenAPI documentation routes
+            if full_path.startswith(("api/", "docs", "redoc", "openapi.json")):
+                return JSONResponse(status_code=404, content={"detail": "Not found"})
+            candidate = (dist_dir / full_path).resolve()
+            try:
+                candidate.relative_to(dist_dir)
+                if full_path and candidate.is_file():
+                    return FileResponse(str(candidate))
+            except ValueError:
+                pass
+            return FileResponse(str(index_file))
+    else:
+        @app.get("/", include_in_schema=False)
+        def root():
+            return JSONResponse(
+                {
+                    "name": settings.app_name,
+                    "version": settings.app_version,
+                    "docs": "/docs",
+                    "health": f"{settings.api_prefix}/health",
+                }
+            )
 
     return app
 
